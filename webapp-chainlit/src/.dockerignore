@@ -1,0 +1,32 @@
+# Local virtual environment — Windows binaries do not work on Linux
+.venv/
+
+# Compiled bytecode
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Secrets — pass via --env-file when running the container
+# .env
+
+# Local development files
+AzuriteConfig/
+uv.lock
+pyproject.toml
+startup.sh
+
+# Notes and documentation
+blog.md
+migracion-cliente-nuevo.md
+CLAUDE.md
+README.md
+*.md
+# Exceptions: Chainlit readme / welcome per language
+!chainlit.md
+!chainlit_es.md
+!chainlit_en-US.md
+
+# Git
+.git/
+.gitignore

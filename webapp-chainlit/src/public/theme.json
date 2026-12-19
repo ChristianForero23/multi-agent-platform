@@ -1,0 +1,18 @@
+{
+  "theme": {
+    "colors": {
+      "primary": "#1878BE",
+      "secondary": "#1260A0",
+      "accent": "#2DC924",
+      "background": "#ffffff",
+      "text": "#1A1A1A"
+    },
+    "fontFamily": {
+      "sans": ["'Segoe UI'", "Roboto", "sans-serif"]
+    },
+    "borderRadius": {
+      "md": "0.5rem",
+      "lg": "1rem"
+    }
+  }
+}

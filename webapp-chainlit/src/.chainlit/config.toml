@@ -1,0 +1,58 @@
+# Chainlit configuration (read from APP_ROOT/.chainlit/config.toml when running `chainlit run`).
+# Minimum tool version: align generated_by with the project's Chainlit version.
+
+[project]
+user_env = []
+session_timeout = 3600
+user_session_timeout = 1296000
+cache = false
+persist_user_env = false
+mask_user_env = false
+allow_origins = ["*"]
+
+[features]
+unsafe_allow_html = false
+latex = false
+user_message_autoscroll = true
+assistant_message_autoscroll = true
+auto_tag_thread = true
+edit_message = true
+allow_thread_sharing = false
+favorites = false
+
+[features.slack]
+reaction_on_message_received = false
+
+# Aligned with extraction in document_extractor_service (PDF, DOCX, TXT, MD).
+# A MIME-only list fails for .md on Windows (the browser usually sends application/octet-stream).
+# Dict: MIME pattern (fnmatch) + extensions; "*" accepts any MIME if the extension is in the list.
+[features.spontaneous_file_upload]
+enabled = true
+accept = { "*" = [".pdf", ".docx", ".txt", ".md", ".markdown"] }
+max_files = 1
+max_size_mb = 50
+
+[features.audio]
+enabled = false
+sample_rate = 24000
+
+[features.mcp]
+enabled = false
+
+[UI]
+name = "WOODGROVE Assistant"
+description = ""
+language = "es"
+cot = "full"
+default_theme = "dark"
+confirm_new_chat = false
+custom_css = "/public/custom.css"
+custom_js = "/public/theme-menu-tooltips.js"
+alert_style = "classic"
+# Right-panel image on the login page (authentication view).
+login_page_image = "/public/instalaciones-woodgrove.avif"
+logo_file_url = ""
+default_avatar_file_url = "/public/avatars/agent_woodgrove.png"
+
+[meta]
+generated_by = "2.9.6"

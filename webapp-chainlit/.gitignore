@@ -1,0 +1,8 @@
+# Real secrets (CHAINLIT_AUTH_SECRET, USERS_JSON) -- NEVER commit.
+# Use src/.env.example as a template.
+.env
+
+__pycache__/
+*.pyc
+.venv/
+venv/

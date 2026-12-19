@@ -1,0 +1,6 @@
+.tmp_zip/
+__pycache__/
+*.pyc
+.venv/
+local.settings.json
+.python_packages/

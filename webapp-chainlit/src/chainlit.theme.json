@@ -1,0 +1,9 @@
+{
+  "name": "My Theme",
+  "logo": "/public/f49b304d-1be7-4c24-8b90-15aa3ad51b6e.png",
+  "intro": {
+    "show": true,
+    "title": "Your Name or Your Bot's Name",
+    "description": "A short description here"
+  }
+}

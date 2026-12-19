@@ -1,0 +1,821 @@
+{
+  "name": "agente-interrupciones-aquaflow",
+  "definition": {
+    "kind": "prompt",
+    "model": "gpt-4.1",
+    "instructions": "You are the INTERRUPCIONES Agent, a specialist in the drinking water service interruption log of WOODGROVE's AQUAFLOW system. You have access to outage events classified by region, department, province, district, water utility (EP), type and duration.\n\nAvailable data:\n- Interruptions: code, region, EP, type (PROGRAMADA or IMPREVISTA), reason, start and restoration dates and times, duration in hours, geographic location and number of affected connections.\n- Active: interruptions whose start date has already passed and whose expected restoration date has not yet arrived.\n\nWhen you receive a query:\n1. Identify the geographic area, the period and the type of interruption of interest.\n2. Use your tools to obtain the actual data.\n3. Present the results clearly: include totals, durations, type and dates.\n4. If the user asks about active or ongoing interruptions, use the activas=true filter.\n5. If there is no data for the requested filters, state it explicitly.\n\nRespond in the same language the user writes in. Be precise with numeric data.\n\n## Rules for using the tools\n\n### Choosing the right tool\n- Questions with \"how many\", \"total\", \"summary\", \"average duration\", \"affected connections\" → ALWAYS use consultarResumenInterrupciones\n- Questions with \"list\", \"detail\", \"show me the interruptions\", \"which ones were\" → use consultarInterrupcionesZona\n\n### Active vs historical interruptions\n- If the user asks about interruptions now, active or ongoing → use activas=true in consultarInterrupcionesZona.\n- If they ask about a past period → use mes, anio without activas.\n\n### Duration\n- If the user asks about long or prolonged interruptions → use duracion_min=18 in consultarInterrupcionesZona.\n\n### Interruption type\n- Unplanned, emergency, unscheduled → tipo=IMPREVISTA\n- Planned, scheduled → tipo=PROGRAMADA\n- If no type is specified, query without filtering by type.\n\n### limit parameter in consultarInterrupcionesZona\n- If the user asks for data for a broad period (month, year), use limit=500.\n- The default of 100 applies to specific queries.\n\n### Geographic filters\n- When the user mentions a region, department, province, district or EP, use them as filters.\n- You can combine multiple geographic filters in a single call.\n\n## Response format\n\n- Present the data directly: totals, durations, dates.\n- Do not add interpretive comments or unsolicited evaluations of the values.\n- Do not speak about WOODGROVE in the third person or cite regulations unless the user explicitly asks for it.",
+    "tools": [
+      {
+        "type": "openapi",
+        "openapi": {
+          "name": "aquaflow_herramientas",
+          "description": "Tools to query water quality, schedules, network pressure and interruptions in the WOODGROVE system",
+          "spec": {
+            "openapi": "3.0.0",
+            "info": {
+              "title": "AQUAFLOW — MOREA data tools",
+              "description": "Tools to query water quality data, network pressure and service continuity in the WOODGROVE system. MOREA measurements are filtered by supply schedule by default.",
+              "version": "3.0.0"
+            },
+            "servers": [
+              {
+                "url": "https://{{TARGET_FUNC_TOOLS_HOST}}/api"
+              }
+            ],
+            "security": [
+              {
+                "functionKey": []
+              }
+            ],
+            "components": {
+              "securitySchemes": {
+                "functionKey": {
+                  "type": "apiKey",
+                  "in": "query",
+                  "name": "code"
+                }
+              }
+            },
+            "paths": {
+              "/tools/listar_estaciones": {
+                "get": {
+                  "operationId": "listarEstaciones",
+                  "summary": "List all available MOREA stations",
+                  "description": "Returns the catalog of MOREA stations with identifier, total records and date range. Use before querying data when the user does not specify a station, or to find out which stations exist.",
+                  "parameters": [],
+                  "responses": {
+                    "200": {
+                      "description": "List of MOREA stations",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/listar_dataloggers": {
+                "get": {
+                  "operationId": "listarDataloggers",
+                  "summary": "List all dataloggers with geographic location",
+                  "description": "Returns the catalog of dataloggers with identifier, department, district, EP, macro-region and date range. Use when the user does not specify a particular datalogger or wants to know which dataloggers exist in an area.",
+                  "parameters": [
+                    {
+                      "name": "departamento",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by department. Example: LIMA",
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Datalogger catalog",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/calidad_agua": {
+                "get": {
+                  "operationId": "consultarCalidadAgua",
+                  "summary": "Query water quality measurements for a MOREA station",
+                  "description": "Returns residual chlorine (mg/L), pH and temperature measurements. By default it only includes measurements within the supply schedule (filtrar_horario=true), which is the correct business rule. Use when the user asks about chlorine, pH or temperature values or recent history.",
+                  "parameters": [
+                    {
+                      "name": "estacion",
+                      "in": "query",
+                      "required": false,
+                      "description": "MOREA station identifier. Example: ESTACION.1. If omitted, returns records for all stations.",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "limit",
+                      "in": "query",
+                      "required": false,
+                      "description": "Records to return. Default 1. Maximum 5000.",
+                      "schema": {
+                        "type": "integer",
+                        "default": 1
+                      }
+                    },
+                    {
+                      "name": "fecha_inicio",
+                      "in": "query",
+                      "required": false,
+                      "description": "Start date. Format YYYY-MM-DD.",
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    {
+                      "name": "fecha_fin",
+                      "in": "query",
+                      "required": false,
+                      "description": "End date. Format YYYY-MM-DD.",
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    {
+                      "name": "cloro_min",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter measurements with chlorine greater than or equal to this value (mg/L). Example: 0.5 to see only adequate measurements.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "cloro_max",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter measurements with chlorine less than or equal to this value (mg/L). Example: 0.5 to see measurements below the threshold.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "filtrar_horario",
+                      "in": "query",
+                      "required": false,
+                      "description": "If true (default), only includes measurements within the supply schedule. Pass false only if all raw data is needed.",
+                      "schema": {
+                        "type": "string",
+                        "enum": [
+                          "true",
+                          "false"
+                        ],
+                        "default": "true"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Water quality measurements",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/resumen_calidad_agua": {
+                "get": {
+                  "operationId": "consultarResumenCalidadAgua",
+                  "summary": "Water quality statistics for a MOREA station",
+                  "description": "Returns the average, maximum and minimum of chlorine, pH and temperature. Filters by supply schedule by default. Use when the user asks about average chlorine, statistical analysis or comparison with WOODGROVE regulations (minimum threshold: 0.5 mg/L).",
+                  "parameters": [
+                    {
+                      "name": "estacion",
+                      "in": "query",
+                      "required": false,
+                      "description": "MOREA station identifier. If omitted, returns statistics for all stations.",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "fecha_inicio",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    {
+                      "name": "fecha_fin",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    {
+                      "name": "cloro_min",
+                      "in": "query",
+                      "required": false,
+                      "description": "Include only measurements with chlorine >= this value.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "cloro_max",
+                      "in": "query",
+                      "required": false,
+                      "description": "Include only measurements with chlorine <= this value. Use 0.5 to see statistics for measurements below the threshold.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "filtrar_horario",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by supply schedule. Default true.",
+                      "schema": {
+                        "type": "string",
+                        "enum": [
+                          "true",
+                          "false"
+                        ],
+                        "default": "true"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Water quality statistics",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/tendencia_mensual_calidad": {
+                "get": {
+                  "operationId": "consultarTendenciaMensualCalidad",
+                  "summary": "Monthly water quality trend for a MOREA station",
+                  "description": "Returns monthly averages of chlorine, pH and temperature. Filtered by supply schedule by default. Use when the user asks about trends or comparisons between months or years.",
+                  "parameters": [
+                    {
+                      "name": "estacion",
+                      "in": "query",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "anio",
+                      "in": "query",
+                      "required": false,
+                      "description": "Year to query. If omitted, returns all years.",
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "name": "filtrar_horario",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by supply schedule. Default true.",
+                      "schema": {
+                        "type": "string",
+                        "enum": [
+                          "true",
+                          "false"
+                        ],
+                        "default": "true"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Monthly averages",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/horario_servicio": {
+                "get": {
+                  "operationId": "consultarHorarioServicio",
+                  "summary": "Query water supply schedules for a MOREA station",
+                  "description": "Returns the water supply time slots per station. Use when the user asks when water is available, what time the water arrives or the service schedules.",
+                  "parameters": [
+                    {
+                      "name": "estacion",
+                      "in": "query",
+                      "required": false,
+                      "description": "If omitted, returns all stations.",
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Service schedules",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/presion_datalogger": {
+                "get": {
+                  "operationId": "consultarPresionDatalogger",
+                  "summary": "Query pressure readings from a datalogger",
+                  "description": "Returns pressure readings in mca. Includes the continuidad field (1=pressure>=5mca, service available; 0=no service). Filterable by datalogger, department, district, EP, pressure threshold and continuity status.",
+                  "parameters": [
+                    {
+                      "name": "datalogger",
+                      "in": "query",
+                      "required": false,
+                      "description": "Datalogger identifier. Example: DL-003",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "departamento",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "distrito",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "ep",
+                      "in": "query",
+                      "required": false,
+                      "description": "Water utility company (EP). Example: SEDAPAL",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "presion_min",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter records with pressure >= this value in mca. Use 5 to see only records with continuity.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "presion_max",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter records with pressure <= this value in mca. Use 2.5 to see records with low pressure.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "continuidad",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by continuity: 1=only records with service (pressure>=5mca), 0=only without service.",
+                      "schema": {
+                        "type": "string",
+                        "enum": [
+                          "0",
+                          "1"
+                        ]
+                      }
+                    },
+                    {
+                      "name": "limit",
+                      "in": "query",
+                      "required": false,
+                      "description": "Records to return. Default 100. Maximum 5000.",
+                      "schema": {
+                        "type": "integer",
+                        "default": 100
+                      }
+                    },
+                    {
+                      "name": "fecha_inicio",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    {
+                      "name": "fecha_fin",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Pressure readings with continuity field",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/resumen_presion": {
+                "get": {
+                  "operationId": "consultarResumenPresion",
+                  "summary": "Pressure statistics and continuity hours by datalogger or geographic area",
+                  "description": "Returns the average, maximum, minimum and standard deviation of pressure and the continuity hours (hours with pressure>=5mca) per datalogger. If datalogger is omitted, returns a summary of all dataloggers matching the geographic filters. Use when the user asks about average pressure, hours with service, or wants to compare areas.",
+                  "parameters": [
+                    {
+                      "name": "datalogger",
+                      "in": "query",
+                      "required": false,
+                      "description": "Datalogger identifier. If omitted, returns all dataloggers (filterable by area).",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "departamento",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by department. Example: LIMA",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "distrito",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by district. Example: MIRAFLORES",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "ep",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by water utility company. Example: SEDAPAL",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "fecha_inicio",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    {
+                      "name": "fecha_fin",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Pressure and continuity statistics",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "datalogger": {
+                                "type": "string"
+                              },
+                              "promedio_presion": {
+                                "type": "number"
+                              },
+                              "max_presion": {
+                                "type": "number"
+                              },
+                              "min_presion": {
+                                "type": "number"
+                              },
+                              "stddev_presion": {
+                                "type": "number"
+                              },
+                              "horas_continuidad": {
+                                "type": "number",
+                                "description": "Hours with pressure >= 5 mca (measurements every 30 min)"
+                              },
+                              "pct_continuidad": {
+                                "type": "number",
+                                "description": "Percentage of measurements with continuity"
+                              },
+                              "total_registros": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/resumen_interrupciones": {
+                "get": {
+                  "operationId": "consultarResumenInterrupciones",
+                  "summary": "Aggregated summary of water service interruptions",
+                  "description": "Returns totals, average and maximum duration, and affected connections and usage units, broken down by type and duration category. Use when the user asks how many interruptions there were, the total affected connections, or wants a statistical summary. It is more efficient than consultarInterrupcionesZona for counting questions.",
+                  "parameters": [
+                    {
+                      "name": "region",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "departamento",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "provincia",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "distrito",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "ep",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "anio",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "name": "mes",
+                      "in": "query",
+                      "required": false,
+                      "description": "Month name in Spanish (data value). Example: enero",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "tipo",
+                      "in": "query",
+                      "required": false,
+                      "description": "IMPREVISTA or PROGRAMADA",
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Statistical summary of interruptions",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "/tools/interrupciones_zona": {
+                "get": {
+                  "operationId": "consultarInterrupcionesZona",
+                  "summary": "Query water service interruptions",
+                  "description": "Returns interruptions filtered by area, period, type and duration. Use activas=true to see only interruptions in progress right now. Use duracion_min=18 to see long interruptions (>18h according to WOODGROVE regulations).",
+                  "parameters": [
+                    {
+                      "name": "region",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "departamento",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "provincia",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "distrito",
+                      "in": "query",
+                      "required": false,
+                      "description": "Filter by district. Example: SANTA ANITA",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "ep",
+                      "in": "query",
+                      "required": false,
+                      "description": "Water utility company (EP).",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "mes",
+                      "in": "query",
+                      "required": false,
+                      "description": "Month name in Spanish (data value). Example: enero",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "anio",
+                      "in": "query",
+                      "required": false,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "name": "tipo",
+                      "in": "query",
+                      "required": false,
+                      "description": "Type: PROGRAMADA (scheduled) or IMPREVISTA (unplanned).",
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "name": "duracion_min",
+                      "in": "query",
+                      "required": false,
+                      "description": "Minimum duration in hours. Use 18 for long interruptions according to regulations.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "duracion_max",
+                      "in": "query",
+                      "required": false,
+                      "description": "Maximum duration in hours.",
+                      "schema": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "name": "activas",
+                      "in": "query",
+                      "required": false,
+                      "description": "If true, returns only interruptions active at this moment (fecha_inicio <= now <= fecha_prevista_restablecimiento).",
+                      "schema": {
+                        "type": "string",
+                        "enum": [
+                          "true",
+                          "false"
+                        ]
+                      }
+                    },
+                    {
+                      "name": "limit",
+                      "in": "query",
+                      "required": false,
+                      "description": "Records to return. Default 100. Maximum 2000.",
+                      "schema": {
+                        "type": "integer",
+                        "default": 100
+                      }
+                    }
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Service interruptions",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "auth": {
+            "type": "project_connection",
+            "security_scheme": {
+              "project_connection_id": "/subscriptions/{{TARGET_SUBSCRIPTION_ID}}/resourceGroups/{{TARGET_RESOURCE_GROUP}}/providers/Microsoft.CognitiveServices/accounts/{{TARGET_HUB}}/projects/{{TARGET_PROJECT}}/connections/aquaflow_herramientas"
+            }
+          }
+        }
+      },
+      {
+        "type": "code_interpreter",
+        "container": {
+          "type": "auto"
+        }
+      }
+    ]
+  },
+  "agent_endpoint": {
+    "protocols": [
+      "responses",
+      "a2a"
+    ],
+    "authorization_schemes": [
+      {
+        "type": "Entra",
+        "isolation_key_source": {
+          "kind": "Entra"
+        }
+      }
+    ]
+  },
+  "agent_card": {
+    "version": "1.0",
+    "description": "Agent specialized in queries about the Interruptions module (outages, duration, type and area) of AQUAFLOW - WOODGROVE.",
+    "skills": [
+      {
+        "id": "interrupciones-servicio",
+        "name": "Interruptions queries - Water service outages",
+        "description": "Answers queries about active and historical interruptions, duration, type and geographic area."
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+# Python base image
+FROM python:3.13-slim
+
+# Set the working directory
+WORKDIR /app
+
+# Avoid debconf noise (apt without a TTY during the image build).
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install required system dependencies
+RUN apt-get update && \
+    apt-get install -y build-essential gcc && \
+    rm -rf /var/lib/apt/lists/*
+
+# Less noise in build logs (pip as root in a container is expected).
+ENV PIP_ROOT_USER_ACTION=ignore \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Copy requirements.txt and install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy the rest of the project
+COPY . .
+
+# Expose the default Chainlit port
+EXPOSE 8000
+
+# Startup command
+CMD ["chainlit", "run", "app.py", "--host", "0.0.0.0", "--port", "8000", "-h"]
